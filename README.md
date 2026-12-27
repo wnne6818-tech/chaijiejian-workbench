@@ -21,8 +21,8 @@ $$\text{稳定 GMV} = \text{真实书摘选品} \times \text{高转发爆款结�
 
 环境要求：Python 3.10+、Node.js 18+、`ffmpeg`（含 `libass` 与 `libx264`；Windows 可执行 `winget install Gyan.FFmpeg` 安装）。
 
-- **Windows（一键双击启动，绕过 PowerShell 脚本限制）**：双击仓库根目录下的 `start.bat` 即可自动创建虚拟环境、安装前后端依赖、开启两个服务窗口并自动打开浏览器。
-- **macOS / Linux**：
+- **Windows（一键双击启动 + 自动更新）**：双击仓库根目录下的 `start.bat` 即可。只要本地是通过 `git clone` 获取的仓库，每次启动都会自动执行 `git pull --ff-only origin main` 拉取最新版、按哈希增量补装新增依赖（无变化则秒开），开启两个服务窗口并自动打开浏览器。本地 SQLite 数据库、原书书摘、API Key 与导出成片均在 `.gitignore` 中，更新代码**不会覆盖本地数据**。
+- **macOS / Linux（一键启动 + 自动更新）**：
 
 ```bash
 chmod +x start.sh
