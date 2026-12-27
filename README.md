@@ -19,7 +19,10 @@ $$\text{稳定 GMV} = \text{真实书摘选品} \times \text{高转发爆款结�
 
 ## 快速启动
 
-环境要求：Python 3.10+、Node.js 18+、`ffmpeg`（含 `libass` 与 `libx264`）。
+环境要求：Python 3.10+、Node.js 18+、`ffmpeg`（含 `libass` 与 `libx264`；Windows 可执行 `winget install Gyan.FFmpeg` 安装）。
+
+- **Windows（一键双击启动，绕过 PowerShell 脚本限制）**：双击仓库根目录下的 `start.bat` 即可自动创建虚拟环境、安装前后端依赖、开启两个服务窗口并自动打开浏览器。
+- **macOS / Linux**：
 
 ```bash
 chmod +x start.sh
