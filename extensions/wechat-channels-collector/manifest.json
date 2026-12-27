@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "拆解剪 · 视频号国学养生采集助手",
+  "version": "1.0.0",
+  "description": "一键抓取当前视频号或数据平台页面的标题、链接、选中逐字稿与互动指标，推送至本地「拆解剪」工作台。",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": [
+    "http://localhost:8000/*",
+    "http://127.0.0.1:8000/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "推送至拆解剪工作台"
+  }
+}

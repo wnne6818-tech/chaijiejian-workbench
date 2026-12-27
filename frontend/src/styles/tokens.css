@@ -1,0 +1,55 @@
+/* 拆解剪 · 「温润书房 × 东方制片台」设计令牌系统 */
+:root {
+  /* Paper & Studio Surfaces */
+  --bg-canvas: #F7F4EE;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EFECE4;
+  --bg-hover: #E9E4D9;
+  --bg-monitor: #141312;
+  --bg-monitor-elevated: #1F1D1B;
+
+  /* Ink & Borders */
+  --ink-primary: #1B1917;
+  --ink-secondary: #4E4943;
+  --ink-muted: #787169;
+  --ink-inverse: #FBF8F3;
+  --border-light: #E6DFD3;
+  --border-medium: #D5CCC0;
+  --border-dark: #332F2B;
+
+  /* Curated Eastern Accents */
+  --accent-vermilion: #B83A28;
+  --accent-vermilion-hover: #9B2F20;
+  --accent-vermilion-soft: #FBECE9;
+
+  --accent-pine: #2B6B59;
+  --accent-pine-soft: #E8F2EE;
+
+  --accent-amber: #A96E18;
+  --accent-amber-soft: #F8F0DF;
+
+  --accent-indigo: #2C5675;
+  --accent-indigo-soft: #E8F0F6;
+
+  --danger-text: #9E261A;
+  --danger-bg: #FDECEA;
+  --danger-border: #E8B4AE;
+
+  /* Typography */
+  --font-serif: "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --font-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Spacing & Shape */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  --shadow-xs: 0 1px 2px rgba(27, 25, 23, 0.04);
+  --shadow-sm: 0 2px 8px rgba(27, 25, 23, 0.06);
+  --shadow-md: 0 8px 24px rgba(27, 25, 23, 0.09);
+
+  --sidebar-w: 228px;
+  --topbar-h: 58px;
+  --transition: 160ms ease;
+}

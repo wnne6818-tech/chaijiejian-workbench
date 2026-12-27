@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>拆解剪 · 采集助手</title>
+  <style>
+    body {
+      width: 340px;
+      margin: 0;
+      padding: 14px;
+      font-family: "PingFang SC", "Noto Sans SC", -apple-system, sans-serif;
+      background: #F7F4EE;
+      color: #1B1917;
+      font-size: 13px;
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: 16px;
+      color: #C2412D;
+      font-family: "Noto Serif SC", Georgia, serif;
+    }
+    label {
+      display: block;
+      margin-top: 8px;
+      margin-bottom: 3px;
+      color: #57534E;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    input, select, textarea {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #DDD6CA;
+      border-radius: 6px;
+      padding: 6px 8px;
+      background: #FFFFFF;
+      color: #1B1917;
+      font-size: 12px;
+    }
+    textarea { min-height: 76px; resize: vertical; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    button {
+      margin-top: 12px;
+      width: 100%;
+      padding: 9px;
+      border: none;
+      border-radius: 8px;
+      background: #C2412D;
+      color: #FFFDF9;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #A93524; }
+    #status { margin-top: 8px; font-size: 12px; min-height: 16px; color: #2E6F5E; }
+    #status.err { color: #B91C1C; }
+  </style>
+</head>
+<body>
+  <h1>拆解剪 · 视频号采集助手</h1>
+  <label for="apiUrl">工作台接收地址</label>
+  <input id="apiUrl" value="http://127.0.0.1:8000/api/v1/collector/ingest/webhook" />
+
+  <label for="title">视频标题</label>
+  <input id="title" placeholder="自动读取当前标签页标题" />
+
+  <div class="row">
+    <div>
+      <label for="author">对标作者</label>
+      <input id="author" placeholder="账号昵称" />
+    </div>
+    <div>
+      <label for="category">垂类标签</label>
+      <select id="category">
+        <option value="中医养生">中医养生</option>
+        <option value="食疗节气">食疗节气</option>
+        <option value="国学典籍">国学典籍</option>
+        <option value="历史智慧">历史智慧</option>
+        <option value="家风处世">家风处世</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="row">
+    <div>
+      <label for="likes">点赞数</label>
+      <input id="likes" type="number" value="0" min="0" />
+    </div>
+    <div>
+      <label for="shares">转发数</label>
+      <input id="shares" type="number" value="0" min="0" />
+    </div>
+  </div>
+
+  <div class="row">
+    <div>
+      <label for="favorites">收藏数</label>
+      <input id="favorites" type="number" value="0" min="0" />
+    </div>
+    <div>
+      <label for="estSales">预估销量</label>
+      <input id="estSales" type="number" value="0" min="0" />
+    </div>
+  </div>
+
+  <label for="book">关联图书</label>
+  <input id="book" placeholder="例如：黄帝内经四季养命课" />
+
+  <label for="transcript">选中口播文案 / 逐字稿</label>
+  <textarea id="transcript" placeholder="先在网页选中文本再打开插件可自动填入"></textarea>
+
+  <button id="sendBtn">一键推送入库（待人工拆解）</button>
+  <div id="status"></div>
+  <script src="popup.js"></script>
+</body>
+</html>
