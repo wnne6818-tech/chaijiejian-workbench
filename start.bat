@@ -174,13 +174,14 @@ echo [3/3] 正在启动前端服务 (http://localhost:5173) ...
 start "ChaiJieJian-Frontend" /D "%~dp0frontend" cmd /k "npm.cmd run dev"
 
 echo.
-echo 等待服务就绪后自动打开浏览器...
-timeout /t 4 /nobreak >nul
+echo 等待后端 8000 端口初始化就绪（首次生成国风示范图约需 10-25 秒）...
+%PY_CMD% -c "import time,urllib.request; exec('ok=False\nfor _ in range(30):\n try: urllib.request.urlopen(\"http://127.0.0.1:8000/api/v1/health\",timeout=2); ok=True; break\n except Exception: time.sleep(1)\nprint(\"Backend ready\" if ok else \"Backend still starting, refresh F5 shortly.\")')" 2>nul
 start "" "http://localhost:5173"
 
 echo.
 echo 已启动完成！
 echo   - 前端工作台: http://localhost:5173
+echo   - 手机扫码快采: 请打开工作台「对标采集中心 → 手机扫码 / Excel导入」
 echo   - 后端 API 文档: http://127.0.0.1:8000/docs
 echo.
 echo 以后想同步最新版：先关闭上面两个弹窗，再重新双击本文件即可。

@@ -115,6 +115,11 @@ def system_info(db: Session = Depends(get_db)):
             {"id": "jimeng", "label": "火山即梦 (OpenAI兼容网关)", "base_url": "", "model": "jimeng-2.1"},
             {"id": "comfyui", "label": "本地 ComfyUI", "base_url": "http://127.0.0.1:8188", "model": "workflow_9x16"},
         ],
+        "asr_presets": [
+            {"id": "siliconflow-asr", "label": "硅基流动 SenseVoiceSmall (国内直连)", "base_url": "https://api.siliconflow.cn/v1", "model": "FunAudioLLM/SenseVoiceSmall"},
+            {"id": "openai-whisper", "label": "OpenAI Whisper", "base_url": "https://api.openai.com/v1", "model": "whisper-1"},
+            {"id": "local-whisper", "label": "本地 Faster-Whisper API", "base_url": "http://127.0.0.1:8001/v1", "model": "whisper-1"},
+        ],
     }
 
 

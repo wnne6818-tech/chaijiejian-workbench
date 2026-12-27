@@ -473,62 +473,202 @@ def run_collection_rule(db: Session, rule: CollectionRule) -> Dict[str, Any]:
 
 
 FIELD_ALIASES = {
-    "title": ["title", "视频标题", "文案标题", "标题", "作品标题", "内容标题"],
-    "author_name": ["author_name", "author", "作者", "达人昵称", "账号名称", "视频号", "博主"],
-    "category": ["category", "类目", "垂类", "分类", "图书分类"],
-    "views": ["views", "播放量", "浏览量", "曝光"],
-    "likes": ["likes", "点赞数", "赞", "点赞"],
-    "shares": ["shares", "转发数", "分享数", "转发", "分享"],
-    "favorites": ["favorites", "收藏数", "收藏", "在看"],
-    "comments": ["comments", "评论数", "评论"],
-    "followers": ["followers", "粉丝数", "粉丝"],
-    "est_sales": ["est_sales", "预估销量", "销量", "出单数"],
-    "est_gmv": ["est_gmv", "预估销售额", "gmv", "销售额", "预估gmv"],
-    "book_price": ["book_price", "price", "价格", "客单价", "图书价格"],
-    "book_mentioned": ["book_mentioned", "book", "挂车商品", "关联图书", "带货商品", "商品名称"],
-    "transcript": ["transcript", "copy", "口播文案", "逐字稿", "文案", "脚本", "内容文案"],
-    "video_url": ["video_url", "url", "视频链接", "链接"],
-    "has_cart": ["has_cart", "是否挂车", "挂车", "带货"],
+    "title": [
+        "title", "视频标题", "文案标题", "标题", "作品标题", "内容标题",
+        "视频描述", "作品描述", "带货视频标题", "视频名称", "内容描述",
+    ],
+    "author_name": [
+        "author_name", "author", "作者", "达人昵称", "账号名称", "视频号", "博主",
+        "视频号名称", "达人名称", "博主名称", "达人", "账号", "昵称", "主播名称",
+    ],
+    "category": ["category", "类目", "垂类", "分类", "图书分类", "行业", "赛道", "一级类目", "带货类目"],
+    "publish_time": ["publish_time", "发布时间", "发布日期", "日期", "时间"],
+    "duration_sec": ["duration_sec", "duration", "视频时长", "时长"],
+    "views": ["views", "播放量", "浏览量", "曝光", "预估播放量", "观看数", "播放"],
+    "likes": ["likes", "点赞数", "赞", "点赞", "推荐", "获赞", "点赞量", "爱心", "红心"],
+    "shares": ["shares", "转发数", "分享数", "转发", "分享", "转发量", "分享量"],
+    "favorites": ["favorites", "收藏数", "收藏", "在看", "收藏量"],
+    "comments": ["comments", "评论数", "评论", "评论量", "留言"],
+    "followers": ["followers", "粉丝数", "粉丝", "达人粉丝", "粉丝量", "账号粉丝"],
+    "est_sales": [
+        "est_sales", "预估销量", "销量", "出单数", "近30天销量", "带货销量",
+        "预估单量", "视频销量", "关联商品销量", "总销量",
+    ],
+    "est_gmv": [
+        "est_gmv", "预估销售额", "gmv", "销售额", "预估gmv", "带货销售额",
+        "视频销售额", "近30天销售额", "销售金额",
+    ],
+    "book_price": ["book_price", "price", "价格", "客单价", "图书价格", "商品单价", "售价", "单价", "商品价格"],
+    "book_mentioned": [
+        "book_mentioned", "book", "挂车商品", "关联图书", "带货商品", "商品名称",
+        "商品标题", "商品", "书籍名称", "书名",
+    ],
+    "transcript": [
+        "transcript", "copy", "口播文案", "逐字稿", "文案", "脚本", "内容文案",
+        "视频文案", "asr文案", "台词", "语音转文字", "口播稿",
+    ],
+    "video_url": ["video_url", "url", "视频链接", "链接", "作品链接", "分享链接"],
+    "has_cart": ["has_cart", "是否挂车", "挂车", "带货", "有无商品", "小黄车"],
+}
+
+TARGET_FIELD_LABELS = {
+    "title": "视频标题",
+    "author_name": "作者/账号",
+    "category": "垂类",
+    "followers": "粉丝数",
+    "views": "播放量",
+    "likes": "点赞数",
+    "shares": "转发数",
+    "favorites": "收藏数",
+    "comments": "评论数",
+    "est_sales": "预估销量",
+    "est_gmv": "预估GMV",
+    "book_price": "图书价格",
+    "book_mentioned": "关联图书",
+    "transcript": "口播文案/逐字稿",
+    "video_url": "视频链接",
+    "has_cart": "是否挂车",
+    "publish_time": "发布日期",
 }
 
 
-def _normalize_row(raw: Dict[str, Any]) -> Dict[str, Any]:
-    lower_map = {str(k).strip().lower(): v for k, v in raw.items() if k is not None}
-    norm: Dict[str, Any] = {}
+def _parse_cn_number(val: Any) -> float:
+    if val is None:
+        return 0.0
+    if isinstance(val, (int, float)):
+        return float(val)
+    s = str(val).replace("¥", "").replace("￥", "").replace(",", "").replace("+", "").replace(" ", "").strip()
+    if not s or s in ("-", "--", "暂无", "未知"):
+        return 0.0
+    # Range strings like "1000-5000" take the midpoint/lower realistic bound
+    if "-" in s and not s.startswith("-"):
+        parts = [p for p in s.split("-") if p.strip()]
+        if len(parts) == 2:
+            try:
+                return (_parse_cn_number(parts[0]) + _parse_cn_number(parts[1])) / 2.0
+            except Exception:
+                return _parse_cn_number(parts[0])
+    mult = 1.0
+    if s.endswith(("亿",)):
+        mult = 100_000_000.0
+        s = s[:-1]
+    elif s.endswith(("万", "w", "W")):
+        mult = 10_000.0
+        s = s[:-1]
+    elif s.endswith(("k", "K", "千")):
+        mult = 1_000.0
+        s = s[:-1]
+    try:
+        return float(s) * mult
+    except ValueError:
+        return 0.0
+
+
+def _auto_detect_mapping(headers: List[str]) -> Dict[str, str]:
+    mapping: Dict[str, str] = {}
+    used_headers = set()
+    clean_headers = [(h, str(h).strip().lower()) for h in headers if str(h).strip()]
+    # Pass 1: exact alias match
     for target, aliases in FIELD_ALIASES.items():
-        for alias in aliases:
-            if alias.lower() in lower_map and lower_map[alias.lower()] not in (None, ""):
-                norm[target] = lower_map[alias.lower()]
+        alias_low = {a.lower() for a in aliases}
+        for orig, low in clean_headers:
+            if orig in used_headers:
+                continue
+            if low in alias_low:
+                mapping[target] = orig
+                used_headers.add(orig)
                 break
+    # Pass 2: fuzzy substring match for remaining fields
+    for target, aliases in FIELD_ALIASES.items():
+        if target in mapping:
+            continue
+        for alias in aliases:
+            al = alias.lower()
+            if len(al) < 2:
+                continue
+            matched = None
+            for orig, low in clean_headers:
+                if orig in used_headers:
+                    continue
+                if al in low:
+                    matched = orig
+                    break
+            if matched:
+                mapping[target] = matched
+                used_headers.add(matched)
+                break
+    return mapping
+
+
+def _normalize_row(raw: Dict[str, Any], column_mapping: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    norm: Dict[str, Any] = {}
+    if column_mapping:
+        for target, src_col in column_mapping.items():
+            if src_col and src_col in raw and raw[src_col] not in (None, ""):
+                norm[target] = raw[src_col]
+    else:
+        lower_map = {str(k).strip().lower(): v for k, v in raw.items() if k is not None}
+        for target, aliases in FIELD_ALIASES.items():
+            for alias in aliases:
+                if alias.lower() in lower_map and lower_map[alias.lower()] not in (None, ""):
+                    norm[target] = lower_map[alias.lower()]
+                    break
     for num_field in ("views", "likes", "shares", "favorites", "comments", "followers", "est_sales"):
         if num_field in norm:
-            s = str(norm[num_field]).replace(",", "").strip()
-            try:
-                if s.endswith("w") or s.endswith("W") or s.endswith("万"):
-                    norm[num_field] = int(float(s[:-1]) * 10000)
-                else:
-                    norm[num_field] = int(float(s))
-            except ValueError:
-                norm[num_field] = 0
-    for f_field in ("est_gmv", "book_price"):
+            norm[num_field] = int(round(_parse_cn_number(norm[num_field])))
+    for f_field in ("est_gmv", "book_price", "duration_sec"):
         if f_field in norm:
-            s = str(norm[f_field]).replace("¥", "").replace(",", "").strip()
-            try:
-                norm[f_field] = float(s)
-            except ValueError:
-                norm[f_field] = 0.0
+            norm[f_field] = round(_parse_cn_number(norm[f_field]), 2)
     if "has_cart" in norm:
         v = str(norm["has_cart"]).strip().lower()
-        norm["has_cart"] = v in ("1", "true", "yes", "是", "有", "挂车")
+        norm["has_cart"] = v in ("1", "true", "yes", "是", "有", "挂车", "带货")
+    for text_field in ("title", "author_name", "category", "book_mentioned", "transcript", "video_url", "publish_time"):
+        if text_field in norm and norm[text_field] is not None:
+            norm[text_field] = str(norm[text_field]).strip()
     return norm
 
 
-def import_structured_file(
-    db: Session,
-    filename: str,
-    content_bytes: bytes,
-    platform_hint: str = "通用模板",
-) -> Dict[str, Any]:
+def _read_table_rows(filename: str, content_bytes: bytes) -> Tuple[List[str], List[Dict[str, Any]]]:
+    lower_name = (filename or "").lower()
+    if lower_name.endswith((".xlsx", ".xlsm")):
+        import openpyxl
+
+        wb = openpyxl.load_workbook(io.BytesIO(content_bytes), read_only=True, data_only=True)
+        ws = wb.active
+        all_rows = [list(r) for r in ws.iter_rows(values_only=True)]
+        wb.close()
+        # Filter out completely empty rows
+        non_empty = [r for r in all_rows if any(c is not None and str(c).strip() != "" for c in r)]
+        if not non_empty:
+            return [], []
+        # Detect real header row within first 5 rows (skip merged export banners)
+        known_tokens = {a.lower() for al in FIELD_ALIASES.values() for a in al}
+        header_idx = 0
+        best_score = -1
+        for i, row in enumerate(non_empty[:5]):
+            vals = [str(c).strip() for c in row if c is not None and str(c).strip()]
+            score = sum(1 for v in vals if v.lower() in known_tokens or any(k in v.lower() for k in ("标题", "达人", "赞", "转发", "销量", "商品", "文案", "粉丝")))
+            if score > best_score and len(vals) >= 2:
+                best_score = score
+                header_idx = i
+        raw_headers = non_empty[header_idx]
+        headers = [
+            str(h).strip() if h is not None and str(h).strip() else f"列{idx + 1}"
+            for idx, h in enumerate(raw_headers)
+        ]
+        rows: List[Dict[str, Any]] = []
+        for r in non_empty[header_idx + 1 :]:
+            obj: Dict[str, Any] = {}
+            for idx, h in enumerate(headers):
+                val = r[idx] if idx < len(r) else ""
+                obj[h] = "" if val is None else (val.strftime("%Y-%m-%d") if hasattr(val, "strftime") else val)
+            if any(str(v).strip() for v in obj.values()):
+                rows.append(obj)
+        return headers, rows
+
+    if lower_name.endswith(".xls"):
+        raise ValueError("旧版 .xls 格式暂不支持，请在 Excel/WPS 中另存为 .xlsx 或 .csv 后上传")
+
     text = ""
     for enc in ("utf-8-sig", "utf-8", "gb18030", "gbk"):
         try:
@@ -537,44 +677,146 @@ def import_structured_file(
         except UnicodeDecodeError:
             continue
     if not text:
-        raise ValueError("无法识别文件编码，请上传 UTF-8 或 GBK CSV/JSON 文件")
+        raise ValueError("无法识别文件编码，请上传 .xlsx 或 UTF-8/GBK .csv/.json 文件")
 
-    rows: List[Dict[str, Any]] = []
-    if filename.lower().endswith(".json"):
+    if lower_name.endswith(".json"):
         data = json.loads(text)
         rows = data if isinstance(data, list) else data.get("items", data.get("data", [data]))
-    else:
-        reader = csv.DictReader(io.StringIO(text))
-        rows = list(reader)
+        headers = list(rows[0].keys()) if rows and isinstance(rows[0], dict) else []
+        return headers, [r for r in rows if isinstance(r, dict)]
+
+    reader = csv.DictReader(io.StringIO(text))
+    headers = [h for h in (reader.fieldnames or []) if h is not None]
+    rows = [r for r in reader if any(str(v or "").strip() for v in r.values())]
+    return headers, rows
+
+
+def preview_structured_file(filename: str, content_bytes: bytes) -> Dict[str, Any]:
+    headers, rows = _read_table_rows(filename, content_bytes)
+    auto_map = _auto_detect_mapping(headers)
+    sample_rows = [{k: str(v)[:80] for k, v in r.items()} for r in rows[:5]]
+    return {
+        "filename": filename,
+        "headers": headers,
+        "auto_mapping": auto_map,
+        "target_fields": [{"key": k, "label": v} for k, v in TARGET_FIELD_LABELS.items()],
+        "sample_rows": sample_rows,
+        "total_rows": len(rows),
+    }
+
+
+def import_structured_file(
+    db: Session,
+    filename: str,
+    content_bytes: bytes,
+    platform_hint: str = "通用模板",
+    column_mapping: Optional[Dict[str, str]] = None,
+    apply_rule_id: Optional[int] = None,
+) -> Dict[str, Any]:
+    headers, rows = _read_table_rows(filename, content_bytes)
+    effective_map = column_mapping or _auto_detect_mapping(headers)
+    rule = db.query(CollectionRule).filter(CollectionRule.id == apply_rule_id).first() if apply_rule_id else None
 
     saved_count = 0
     skipped_count = 0
+    filtered_out = 0
     for r in rows:
-        item = _normalize_row(r)
+        item = _normalize_row(r, column_mapping=effective_map)
         item["source_platform"] = platform_hint
+        if not item.get("category"):
+            item["category"] = _infer_category_from_text(
+                f"{item.get('title', '')} {item.get('book_mentioned', '')} {item.get('transcript', '')}"
+            )
         if not item.get("title") and item.get("transcript"):
             item["title"] = item["transcript"][:28]
-        v, created = _save_candidate_video(db, item, source="csv_import")
+        elif not item.get("title") and item.get("book_mentioned"):
+            item["title"] = f"《{item['book_mentioned']}》带货视频"
+        if rule and not _matches_rule(item, rule):
+            filtered_out += 1
+            continue
+        v, created = _save_candidate_video(db, item, source="csv_import", rule_id=rule.id if rule else None)
         if v and created:
             saved_count += 1
         else:
             skipped_count += 1
 
+    rule_note = f"，规则过滤剔除 {filtered_out} 条" if rule else ""
     log = CollectionRunLog(
-        source=f"csv_import:{platform_hint}",
+        rule_id=rule.id if rule else None,
+        source=f"table_import:{platform_hint}",
         fetched_count=len(rows),
-        matched_count=len(rows),
+        matched_count=len(rows) - filtered_out,
         saved_count=saved_count,
         status="completed",
-        summary=f"从「{filename}」({platform_hint}) 导入 {len(rows)} 行，新增入库 {saved_count} 条，跳过重复/空行 {skipped_count} 条",
+        summary=f"从「{filename}」({platform_hint}) 读取 {len(rows)} 行{rule_note}，新增入库 {saved_count} 条，跳过重复/空行 {skipped_count} 条",
     )
     db.add(log)
     db.commit()
     return {
         "fetched_count": len(rows),
+        "filtered_out": filtered_out,
         "saved_count": saved_count,
         "skipped_count": skipped_count,
+        "mapping_used": effective_map,
         "summary": log.summary,
+    }
+
+
+def _infer_category_from_text(text: str) -> str:
+    if any(k in text for k in ("食疗", "节气", "小米", "山药", "汤", "粥", "本草", "霜降", "立冬")):
+        return "食疗节气"
+    if any(k in text for k in ("经络", "穴位", "黄帝内经", "养生", "泡脚", "脾胃", "睡眠", "中医", "气血")):
+        return "中医养生"
+    if any(k in text for k in ("资治通鉴", "历史", "司马光", "魏征", "韩非子", "朝堂", "皇帝")):
+        return "历史智慧"
+    if any(k in text for k in ("曾国藩", "家风", "教子", "家庭", "处世", "儿女")):
+        return "家风处世"
+    return "国学典籍"
+
+
+def filter_local_videos_by_rule(db: Session, rule: CollectionRule) -> Dict[str, Any]:
+    all_videos = db.query(BenchmarkVideo).order_by(BenchmarkVideo.virality_score.desc()).all()
+    acc_map = {a.id: a for a in db.query(BenchmarkAccount).all()}
+    matched_ids: List[int] = []
+    for v in all_videos:
+        acc = acc_map.get(v.account_id) if v.account_id else None
+        item = {
+            "title": v.title,
+            "transcript": v.transcript,
+            "book_mentioned": v.book_mentioned,
+            "category": v.category,
+            "followers": acc.followers if acc else 0,
+            "views": v.views,
+            "likes": v.likes,
+            "shares": v.shares,
+            "favorites": v.favorites,
+            "comments": v.comments,
+            "est_sales": v.est_sales,
+            "est_gmv": v.est_gmv,
+            "book_price": v.book_price,
+            "has_cart": v.has_cart,
+        }
+        if _matches_rule(item, rule):
+            matched_ids.append(v.id)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    rule.last_run_at = now
+    rule.last_matched_count = len(matched_ids)
+    db.add(CollectionRunLog(
+        rule_id=rule.id,
+        source="local_filter",
+        fetched_count=len(all_videos),
+        matched_count=len(matched_ids),
+        saved_count=0,
+        status="completed",
+        summary=f"使用规则「{rule.name}」筛查本地素材池 {len(all_videos)} 条，命中 {len(matched_ids)} 条",
+    ))
+    db.commit()
+    return {
+        "rule_id": rule.id,
+        "rule_name": rule.name,
+        "total_checked": len(all_videos),
+        "matched_count": len(matched_ids),
+        "matched_ids": matched_ids,
     }
 
 
@@ -606,26 +848,155 @@ def generate_csv_template() -> str:
     return "\ufeff" + output.getvalue()
 
 
+def generate_xlsx_template() -> bytes:
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "视频号爆款导入模板"
+    headers = [
+        "视频标题", "达人昵称", "类目", "粉丝数", "播放量", "点赞数", "转发数", "收藏数",
+        "评论数", "预估销量", "商品单价", "带货销售额", "是否挂车", "挂车商品", "口播文案", "视频链接",
+    ]
+    ws.append(headers)
+    ws.append([
+        "霜降后别乱补，老祖宗把吃饭顺序写在古书里",
+        "节气小书房",
+        "食疗节气",
+        28600,
+        156000,
+        5400,
+        4200,
+        3600,
+        310,
+        510,
+        58.0,
+        29580,
+        "是",
+        "本草纲目居家食养图典",
+        "天气转凉，很多中老年朋友一早起来爱喝大补油汤，其实顺时温润的萝卜山药更适合日常。",
+        "https://channels.weixin.qq.com/example",
+    ])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def _detect_lan_ip() -> str:
+    import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            ip = s.getsockname()[0]
+            if ip and not ip.startswith("127."):
+                return ip
+    except Exception:
+        pass
+    try:
+        ip = socket.gethostbyname(socket.gethostname())
+        if ip and not ip.startswith("127."):
+            return ip
+    except Exception:
+        pass
+    return "127.0.0.1"
+
+
+def get_mobile_capture_info(frontend_port: int = 5173, custom_host: str = "") -> Dict[str, Any]:
+    import base64
+    import qrcode
+
+    lan_ip = (custom_host or "").strip() or _detect_lan_ip()
+    mobile_url = f"http://{lan_ip}:{frontend_port}/?mobile=1"
+    qr = qrcode.QRCode(box_size=8, border=2)
+    qr.add_data(mobile_url)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="#1B1917", back_color="#FFFFFF")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    return {
+        "lan_ip": lan_ip,
+        "frontend_port": frontend_port,
+        "mobile_url": mobile_url,
+        "qr_data_url": f"data:image/png;base64,{b64}",
+    }
+
+
+def smart_parse_text(raw_text: str) -> Dict[str, Any]:
+    import re
+
+    text = (raw_text or "").strip()
+    url_m = re.search(r"https?://[^\s\u4e00-\u9fa5]+", text)
+    video_url = url_m.group(0) if url_m else ""
+
+    book_m = re.search(r"《([^》]{2,26})》", text)
+    book_mentioned = book_m.group(1).strip() if book_m else ""
+
+    author_m = re.search(r"(?:作者|账号|视频号|博主|达人)[：:\s]*([^\n,，|｜]{2,24})", text)
+    author_name = author_m.group(1).strip() if author_m else ""
+
+    def _find_metric(labels: str) -> int:
+        m = re.search(rf"(?:{labels})[：:\s]*([0-9]+(?:\.[0-9]+)?\s*[万wWkK千]?)", text)
+        return int(round(_parse_cn_number(m.group(1)))) if m else 0
+
+    likes = _find_metric("点赞数|获赞|点赞|推荐|红心|赞")
+    shares = _find_metric("转发数|分享数|转发|分享")
+    favorites = _find_metric("收藏数|收藏|在看")
+    est_sales = _find_metric("预估销量|销量|出单")
+
+    # Strip pure URL / metric lines when building clean transcript
+    clean_lines = []
+    for line in text.splitlines():
+        ln = line.strip()
+        if not ln:
+            continue
+        if ln == video_url:
+            continue
+        if re.match(r"^(?:点赞|获赞|推荐|转发|分享|收藏|销量|作者|账号|视频号|链接)[：:]", ln):
+            continue
+        clean_lines.append(ln)
+    transcript = "\n".join(clean_lines).strip() or text
+
+    first_line = clean_lines[0] if clean_lines else text
+    title = re.sub(r"^(?:标题|视频标题)[：:\s]*", "", first_line)[:36]
+    category = _infer_category_from_text(text)
+
+    return {
+        "title": title,
+        "author_name": author_name,
+        "category": category,
+        "book_mentioned": book_mentioned,
+        "video_url": video_url,
+        "likes": likes,
+        "shares": shares,
+        "favorites": favorites,
+        "est_sales": est_sales,
+        "transcript": transcript,
+    }
+
+
 def ingest_webhook_payload(db: Session, payload: Dict[str, Any]) -> Dict[str, Any]:
     items = payload.get("items") if isinstance(payload.get("items"), list) else [payload]
     saved = 0
     videos = []
     for raw in items:
         item = _normalize_row(raw)
+        if not item.get("category"):
+            item["category"] = _infer_category_from_text(f"{item.get('title', '')} {item.get('transcript', '')}")
         if not item.get("title") and item.get("transcript"):
             item["title"] = item["transcript"][:30]
-        v, created = _save_candidate_video(db, item, source="webhook")
+        v, created = _save_candidate_video(db, item, source=str(payload.get("source") or "webhook"))
         if v:
             videos.append({"id": v.id, "title": v.title, "created": created, "virality_score": v.virality_score})
             if created:
                 saved += 1
     db.add(CollectionRunLog(
-        source="webhook",
+        source=str(payload.get("source") or "webhook"),
         fetched_count=len(items),
         matched_count=len(items),
         saved_count=saved,
         status="completed",
-        summary=f"Chrome插件/Webhook 推送 {len(items)} 条，新增入库 {saved} 条",
+        summary=f"手机快采/插件/Webhook 推送 {len(items)} 条，新增入库 {saved} 条",
     ))
     db.commit()
     return {"received": len(items), "saved": saved, "videos": videos}

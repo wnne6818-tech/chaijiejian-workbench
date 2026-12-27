@@ -7,4 +7,6 @@ pillow>=11.0.0
 python-multipart>=0.0.17
 edge-tts>=6.1.18
 aiofiles>=24.1.0
+openpyxl>=3.1.5
+qrcode[pil]>=7.4.2
 pytest>=8.3.0

@@ -147,6 +147,16 @@ export default function SettingsPage({ notify, onModeChange }: Props) {
                     {pr.label}
                   </button>
                 ))}
+                {p.category === "asr" && sysInfo?.asr_presets?.map((pr: any) => (
+                  <button
+                    key={pr.id}
+                    className="btn btn-sm"
+                    style={{ fontSize: 11.5, padding: "3px 8px" }}
+                    onClick={() => updateRow("asr", { provider_name: pr.id, base_url: pr.base_url, model_name: pr.model })}
+                  >
+                    {pr.label}
+                  </button>
+                ))}
                 <button className="btn btn-sm" onClick={() => handleTest(p.category)}>
                   <Wifi size={13} /> 测试连接
                 </button>

@@ -217,3 +217,76 @@ def test_full_guoxue_workbench_pipeline():
         with zipfile.ZipFile(io.BytesIO(bk.content), "r") as zf:
             assert "workbench.db" in zf.namelist()
             assert "books_knowledge_snapshot.json" in zf.namelist()
+
+        # 13. Real Chanmama/Kaogujia/Daduoduo Excel (.xlsx) preview/import, local filter, mobile QR, smart parse & ASR presets
+        import openpyxl
+
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.append(["蝉妈妈视频号导表说明（顶部横幅测试行）"])
+        ws.append(["视频描述", "视频号名称", "粉丝量", "获赞", "转发量", "收藏量", "近30天销量", "带货销售额", "商品单价", "带货商品", "ASR文案"])
+        ws.append([
+            "立冬后睡得稳的古籍小习惯XLSX测试",
+            "清风读经堂",
+            22000,
+            "1.2万",
+            "4500",
+            3900,
+            620,
+            "24676",
+            "39.8",
+            "黄帝内经四季养命课",
+            "天气转凉，晚上早点放下手机温水泡脚，读读《黄帝内经四季养命课》顺时起居。",
+        ])
+        xbuf = io.BytesIO()
+        wb.save(xbuf)
+        xlsx_bytes = xbuf.getvalue()
+
+        prev = client.post(
+            "/api/v1/collector/import/preview",
+            files={"file": ("chanmama.xlsx", xlsx_bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+        )
+        assert prev.status_code == 200
+        pjson = prev.json()
+        assert pjson["total_rows"] == 1
+        assert pjson["auto_mapping"].get("title") == "视频描述"
+        assert pjson["auto_mapping"].get("author_name") == "视频号名称"
+        assert pjson["auto_mapping"].get("shares") == "转发量"
+
+        ximp = client.post(
+            "/api/v1/collector/import/file",
+            data={"platform_hint": "蝉妈妈导出", "column_mapping": json.dumps(pjson["auto_mapping"], ensure_ascii=False)},
+            files={"file": ("chanmama.xlsx", xlsx_bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+        )
+        assert ximp.status_code == 200
+        assert ximp.json()["saved_count"] == 1
+
+        tpl_x = client.get("/api/v1/collector/import/template-xlsx")
+        assert tpl_x.status_code == 200
+        wb2 = openpyxl.load_workbook(io.BytesIO(tpl_x.content))
+        assert wb2.active.max_row >= 2
+
+        fl = client.post(f"/api/v1/collector/rules/{rules[0]['id']}/filter-local")
+        assert fl.status_code == 200
+        assert fl.json()["total_checked"] >= 8
+        assert fl.json()["matched_count"] >= 1
+
+        mi = client.get("/api/v1/collector/mobile-info?frontend_port=5173")
+        assert mi.status_code == 200
+        assert mi.json()["mobile_url"].endswith(":5173/?mobile=1")
+        assert mi.json()["qr_data_url"].startswith("data:image/png;base64,")
+
+        sp = client.post(
+            "/api/v1/collector/smart-parse",
+            json={"raw_text": "人到五十读懂《曾国藩家书精读本》太重要\n作者:松风读史\n点赞:1.2万\n转发:8600\n收藏:5300\nhttps://channels.weixin.qq.com/test\n这才是真正能传家的智慧。"},
+        )
+        assert sp.status_code == 200
+        spj = sp.json()
+        assert spj["book_mentioned"] == "曾国藩家书精读本"
+        assert spj["likes"] == 12000
+        assert spj["shares"] == 8600
+        assert spj["favorites"] == 5300
+
+        si = client.get("/api/v1/settings/system-info").json()
+        assert any(p["id"] == "siliconflow-asr" for p in si.get("asr_presets", []))
+

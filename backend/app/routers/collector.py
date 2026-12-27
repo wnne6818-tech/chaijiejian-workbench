@@ -8,13 +8,20 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import BenchmarkAccount, BenchmarkVideo, CollectionRule, CollectionRunLog
+import json
+
 from ..services.collector import (
     compute_virality_score,
+    filter_local_videos_by_rule,
     generate_csv_template,
+    generate_xlsx_template,
+    get_mobile_capture_info,
     import_structured_file,
     ingest_webhook_payload,
+    preview_structured_file,
     process_uploaded_media,
     run_collection_rule,
+    smart_parse_text,
 )
 
 router = APIRouter(prefix="/api/v1/collector", tags=["collector"])
@@ -234,6 +241,14 @@ def execute_rule(rule_id: int, db: Session = Depends(get_db)):
     return run_collection_rule(db, r)
 
 
+@router.post("/rules/{rule_id}/filter-local")
+def filter_local_by_rule(rule_id: int, db: Session = Depends(get_db)):
+    r = db.query(CollectionRule).filter(CollectionRule.id == rule_id).first()
+    if not r:
+        raise HTTPException(404, "未找到采集规则")
+    return filter_local_videos_by_rule(db, r)
+
+
 @router.get("/runs")
 def list_runs(db: Session = Depends(get_db)):
     rows = db.query(CollectionRunLog).order_by(CollectionRunLog.id.desc()).limit(30).all()
@@ -350,17 +365,69 @@ def download_import_template():
     )
 
 
+@router.get("/import/template-xlsx")
+def download_import_template_xlsx():
+    xlsx_bytes = generate_xlsx_template()
+    return Response(
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="chaijiejian_import_template.xlsx"'},
+    )
+
+
+@router.post("/import/preview")
+async def preview_import_file(file: UploadFile = File(...)):
+    content = await file.read()
+    if not content:
+        raise HTTPException(400, "上传文件为空")
+    try:
+        return preview_structured_file(file.filename or "import.csv", content)
+    except Exception as exc:
+        raise HTTPException(400, str(exc))
+
+
 @router.post("/import/file")
 async def import_file(
     platform_hint: str = Form("通用模板"),
+    column_mapping: str = Form(""),
+    apply_rule_id: Optional[int] = Form(None),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
     content = await file.read()
+    parsed_map: Optional[Dict[str, str]] = None
+    if column_mapping and column_mapping.strip():
+        try:
+            loaded = json.loads(column_mapping)
+            if isinstance(loaded, dict):
+                parsed_map = {str(k): str(v) for k, v in loaded.items() if v}
+        except Exception:
+            raise HTTPException(400, "列映射 JSON 格式无效")
     try:
-        return import_structured_file(db, file.filename or "import.csv", content, platform_hint)
+        return import_structured_file(
+            db,
+            file.filename or "import.csv",
+            content,
+            platform_hint=platform_hint,
+            column_mapping=parsed_map,
+            apply_rule_id=apply_rule_id,
+        )
     except Exception as exc:
         raise HTTPException(400, str(exc))
+
+
+@router.get("/mobile-info")
+def mobile_info(frontend_port: int = 5173, custom_host: str = ""):
+    return get_mobile_capture_info(frontend_port=frontend_port, custom_host=custom_host)
+
+
+class SmartParsePayload(BaseModel):
+    raw_text: str
+
+
+@router.post("/smart-parse")
+def smart_parse(payload: SmartParsePayload):
+    return smart_parse_text(payload.raw_text)
 
 
 @router.post("/ingest/webhook")

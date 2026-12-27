@@ -21,6 +21,7 @@ import StudioPage from "./pages/StudioPage";
 import AssetsPage from "./pages/AssetsPage";
 import AnalyticsPage from "./pages/AnalyticsPage";
 import SettingsPage from "./pages/SettingsPage";
+import MobileCapturePage from "./pages/MobileCapturePage";
 
 const NAV_ITEMS: { key: PageKey; label: string; subtitle: string; section: string; icon: any }[] = [
   { key: "overview", label: "总览工作台", subtitle: "第一性原理闭环 · GMV 公式与产能漏斗", section: "主流程", icon: LayoutDashboard },
@@ -37,6 +38,7 @@ const NAV_ITEMS: { key: PageKey; label: string; subtitle: string; section: strin
 const OWNERS = ["主理人", "文案", "剪辑"];
 
 export default function App() {
+  const isMobileCapture = new URLSearchParams(window.location.search).get("mobile") === "1";
   const [page, setPage] = useState<PageKey>("overview");
   const [navParams, setNavParams] = useState<Record<string, any>>({});
   const [ownerTag, setOwnerTag] = useState(() => localStorage.getItem("cjj_owner") || "主理人");
@@ -44,8 +46,14 @@ export default function App() {
   const [toast, setToast] = useState("");
 
   useEffect(() => {
-    api.get<any>("/settings/system-info").then((info) => setMode(info.mode)).catch(() => {});
-  }, []);
+    if (!isMobileCapture) {
+      api.get<any>("/settings/system-info").then((info) => setMode(info.mode)).catch(() => {});
+    }
+  }, [isMobileCapture]);
+
+  if (isMobileCapture) {
+    return <MobileCapturePage />;
+  }
 
   const notify = (msg: string) => {
     setToast(msg);
